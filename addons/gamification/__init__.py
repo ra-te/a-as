@@ -1,4 +1,4 @@
-"""a-as Gamification — Duolingo-inspired buttons, audio feedback, streak, and heatmap."""
+"""Gamification — Duolingo-inspired buttons, audio feedback, streak, and heatmap."""
 
 from __future__ import annotations
 

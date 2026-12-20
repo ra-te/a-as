@@ -1,4 +1,4 @@
-"""a-as Batch Edit — Edit a field across multiple selected Anki notes at once."""
+"""Batch Edit — Edit a field across multiple selected Anki notes at once."""
 
 from __future__ import annotations
 

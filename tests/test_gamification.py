@@ -1,4 +1,4 @@
-"""Unit tests for aas_gamification (config, stats, heatmap, sound resolution)."""
+"""Unit tests for gamification (config, stats, heatmap, sound resolution)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ADDON_DIR = ROOT / "addons" / "aas_gamification"
+ADDON_DIR = ROOT / "addons" / "gamification"
 
 
 def _load_pkg_module(pkg_name: str, module_name: str, path: Path) -> types.ModuleType:
@@ -224,18 +224,18 @@ class ReviewerTests(unittest.TestCase):
             # No files -> None (use synth)
             cfg = config_mod.AddonConfig()
             self.assertIsNone(
-                reviewer_mod.resolve_custom_sound_src("good", cfg, root, "aas_gamification")
+                reviewer_mod.resolve_custom_sound_src("good", cfg, root, "gamification")
             )
 
             # Auto-detected file inside user_files/sounds
             (sounds_dir / "good.wav").write_bytes(b"RIFFdemo")
-            url = reviewer_mod.resolve_custom_sound_src("good", cfg, root, "aas_gamification")
-            self.assertEqual(url, "/_addons/aas_gamification/user_files/sounds/good.wav")
+            url = reviewer_mod.resolve_custom_sound_src("good", cfg, root, "gamification")
+            self.assertEqual(url, "/_addons/gamification/user_files/sounds/good.wav")
 
             # Path traversal attempt rejected
             bad_cfg = config_mod.parse_config({"custom_sounds": {"again": "../../secret.wav"}})
             self.assertIsNone(
-                reviewer_mod.resolve_custom_sound_src("again", bad_cfg, root, "aas_gamification")
+                reviewer_mod.resolve_custom_sound_src("again", bad_cfg, root, "gamification")
             )
 
             # External absolute path -> data URI
@@ -243,7 +243,7 @@ class ReviewerTests(unittest.TestCase):
             ext_file.write_bytes(b"ID3fakeaudio")
             ext_cfg = config_mod.parse_config({"custom_sounds": {"easy": str(ext_file)}})
             data_uri = reviewer_mod.resolve_custom_sound_src(
-                "easy", ext_cfg, root, "aas_gamification"
+                "easy", ext_cfg, root, "gamification"
             )
             self.assertIsNotNone(data_uri)
             assert data_uri is not None

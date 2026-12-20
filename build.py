@@ -2,8 +2,8 @@
 """Package Anki add-ons in ./addons into installable .ankiaddon archives.
 
 Usage:
-    python build.py                         # Build all add-ons into ./dist
-    python build.py --addon aas_batch_edit  # Build a single add-on
+    python build.py                     # Build all add-ons into ./dist
+    python build.py --addon batch_edit  # Build a single add-on
     python build.py --check                 # Validate manifests & configs only
 """
 

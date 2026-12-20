@@ -87,24 +87,53 @@ def _install_fake_anki() -> dict[str, object]:
         def getConfig(self, module_name: str) -> dict:
             return self.configs.get(module_name, {})
 
+    class _FakeMainLayout:
+        def __init__(self) -> None:
+            self.inserted: list[tuple[int, object]] = []
+
+        def insertWidget(self, index: int, widget: object) -> None:
+            self.inserted.append((index, widget))
+
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE revlog (id INTEGER PRIMARY KEY, ease INTEGER)")
-    now_ms = int(datetime.now().timestamp() * 1000)
-    conn.execute("INSERT INTO revlog (id, ease) VALUES (?, ?)", (now_ms, 3))
+    conn.execute("CREATE TABLE cards (id INTEGER PRIMARY KEY, queue INTEGER, due INTEGER)")
+    conn.execute("CREATE TABLE revlog (id INTEGER PRIMARY KEY, cid INTEGER, ease INTEGER)")
+    now_s = int(datetime.now().timestamp())
+    now_ms = now_s * 1000
+    conn.execute("INSERT INTO cards (id, queue, due) VALUES (1, 2, 101)")
+    conn.execute("INSERT INTO revlog (id, cid, ease) VALUES (?, 1, 3)", (now_ms,))
 
     toolbar_web = _FakeWeb()
     bottom_web = _FakeWeb()
+    main_layout = _FakeMainLayout()
+
+    due_counts = {"new": 3, "learn": 1, "review": 5}
 
     mw = types.SimpleNamespace(
+        state="deckBrowser",
+        mainLayout=main_layout,
         addonManager=_FakeAddonManager(),
         toolbar=types.SimpleNamespace(web=toolbar_web),
         reviewer=types.SimpleNamespace(bottom=types.SimpleNamespace(web=bottom_web)),
         col=types.SimpleNamespace(
-            db=types.SimpleNamespace(all=lambda sql, *args: conn.execute(sql, args).fetchall()),
+            db=types.SimpleNamespace(
+                all=lambda sql, *args: conn.execute(sql, args).fetchall(),
+                scalar=lambda sql, *args: (
+                    row[0] if (row := conn.execute(sql, args).fetchone()) else None
+                ),
+            ),
             get_preferences=lambda: types.SimpleNamespace(
                 scheduling=types.SimpleNamespace(rollover=4)
             ),
-            sched=types.SimpleNamespace(answerButtons=lambda _card: 4),
+            sched=types.SimpleNamespace(
+                answerButtons=lambda _card: 4,
+                day_cutoff=now_s + 3600,
+                today=100,
+                deck_due_tree=lambda: types.SimpleNamespace(
+                    new_count=due_counts["new"],
+                    learn_count=due_counts["learn"],
+                    review_count=due_counts["review"],
+                ),
+            ),
         ),
     )
 
@@ -116,9 +145,16 @@ def _install_fake_anki() -> dict[str, object]:
         reviewer_did_answer_card=_HookList(),
         browser_menus_did_init=_HookList(),
         browser_will_show_context_menu=_HookList(),
+        profile_did_open=_HookList(),
+        profile_will_close=_HookList(),
+        state_did_change=_HookList(),
+        operation_did_execute=_HookList(),
+        sync_did_finish=_HookList(),
+        day_did_change=_HookList(),
+        theme_did_change=_HookList(),
+        addon_config_editor_will_update_json=_HookList(),
     )
 
-    # Operations capture for Batch Edit
     ran_ops: list[object] = []
 
     class CollectionOp:
@@ -162,38 +198,107 @@ def _install_fake_anki() -> dict[str, object]:
     aqt_utils = types.ModuleType("aqt.utils")
     aqt_utils.tooltip = lambda msg, parent=None: tooltips.append(msg)
 
+    aqt_theme = types.ModuleType("aqt.theme")
+    aqt_theme.theme_manager = types.SimpleNamespace(night_mode=True)
+
     aqt_qt = types.ModuleType("aqt.qt")
 
     class _DummyQtWidget:
         def __init__(self, *args, **kwargs) -> None:
             self._args = args
             self.shortcut = None
+            self.visible = True
+            self._height = 16
+            self._tooltip = ""
+            self.updates = 0
             self.triggered = types.SimpleNamespace(connect=lambda cb: None)
+            self.valueChanged = types.SimpleNamespace(connect=lambda cb: None)
 
         def setShortcut(self, sc) -> None:
             self.shortcut = sc
 
+        def setSizePolicy(self, *_args) -> None:
+            pass
+
+        def setFixedHeight(self, h: int) -> None:
+            self._height = h
+
+        def height(self) -> int:
+            return self._height
+
+        def setAttribute(self, *_args) -> None:
+            pass
+
+        def setToolTip(self, tip: str) -> None:
+            self._tooltip = tip
+
+        def setVisible(self, vis: bool) -> None:
+            self.visible = vis
+
+        def hide(self) -> None:
+            self.visible = False
+
+        def update(self) -> None:
+            self.updates += 1
+
+        def setDuration(self, _ms: int) -> None:
+            pass
+
+        def setEasingCurve(self, _curve: object) -> None:
+            pass
+
+        def setStartValue(self, _val: object) -> None:
+            pass
+
+        def setEndValue(self, _val: object) -> None:
+            pass
+
+        def stop(self) -> None:
+            pass
+
+        def start(self) -> None:
+            pass
+
     for name in (
         "QAction",
         "QCheckBox",
+        "QColor",
         "QComboBox",
         "QDialog",
         "QDialogButtonBox",
+        "QFont",
+        "QFontMetrics",
         "QFormLayout",
         "QFrame",
         "QHBoxLayout",
         "QKeySequence",
         "QLabel",
+        "QLinearGradient",
         "QLineEdit",
         "QMenu",
+        "QPainter",
         "QPlainTextEdit",
         "QPushButton",
+        "QRectF",
         "QShortcut",
-        "Qt",
+        "QVariantAnimation",
         "QVBoxLayout",
+        "QWidget",
     ):
         setattr(aqt_qt, name, _DummyQtWidget)
 
+    aqt_qt.QSizePolicy = types.SimpleNamespace(
+        Policy=types.SimpleNamespace(Expanding=1, Fixed=2)
+    )
+    aqt_qt.QEasingCurve = types.SimpleNamespace(
+        Type=types.SimpleNamespace(OutCubic=1)
+    )
+    aqt_qt.Qt = types.SimpleNamespace(
+        WidgetAttribute=types.SimpleNamespace(WA_OpaquePaintEvent=1),
+        PenStyle=types.SimpleNamespace(NoPen=0),
+        AlignmentFlag=types.SimpleNamespace(AlignCenter=1),
+        TextFormat=types.SimpleNamespace(PlainText=0),
+    )
     aqt_qt.QTimer = types.SimpleNamespace(singleShot=lambda _ms, fn: fn())
 
     anki_mod = types.ModuleType("anki")
@@ -212,6 +317,7 @@ def _install_fake_anki() -> dict[str, object]:
         "aqt.browser": aqt_browser,
         "aqt.operations": aqt_operations,
         "aqt.utils": aqt_utils,
+        "aqt.theme": aqt_theme,
         "aqt.qt": aqt_qt,
         "anki": anki_mod,
         "anki.collection": anki_collection,
@@ -227,6 +333,8 @@ def _install_fake_anki() -> dict[str, object]:
         "gui_hooks": gui_hooks,
         "toolbar_web": toolbar_web,
         "bottom_web": bottom_web,
+        "main_layout": main_layout,
+        "due_counts": due_counts,
         "DeckBrowser": DeckBrowser,
         "DeckBrowserContent": DeckBrowserContent,
         "ReviewerBottomBar": ReviewerBottomBar,
@@ -267,7 +375,7 @@ class AnkiHookIntegrationTests(unittest.TestCase):
     def test_gamification_hooks_end_to_end(self) -> None:
         env = _install_fake_anki()
         try:
-            _load_addon_package("aas_gamification", ROOT / "addons" / "aas_gamification")
+            _load_addon_package("gamification", ROOT / "addons" / "gamification")
             hooks = env["gui_hooks"]
             mw = env["mw"]
 
@@ -279,20 +387,20 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             # TopToolbar injects audio.js and unlocks autoplay before load
             wc_toolbar = env["WebContent"]()
             hooks.webview_will_set_content[0](wc_toolbar, env["TopToolbar"]())
-            self.assertIn("/_addons/aas_gamification/web/audio.js", wc_toolbar.js)
+            self.assertIn("/_addons/gamification/web/audio.js", wc_toolbar.js)
             self.assertFalse(env["toolbar_web"].gesture_required)
 
             # ReviewerBottomBar injects buttons.css + Show Answer class + audio.js
             wc_bottom = env["WebContent"]()
             hooks.webview_will_set_content[0](wc_bottom, env["ReviewerBottomBar"]())
-            self.assertIn("/_addons/aas_gamification/web/buttons.css", wc_bottom.css)
-            self.assertIn("/_addons/aas_gamification/web/audio.js", wc_bottom.js)
+            self.assertIn("/_addons/gamification/web/buttons.css", wc_bottom.css)
+            self.assertIn("/_addons/gamification/web/audio.js", wc_bottom.js)
             self.assertIn("aas-style-show-answer", wc_bottom.head)
 
             # DeckBrowser injects deckbrowser.css + streak & heatmap HTML
             wc_db = env["WebContent"]()
             hooks.webview_will_set_content[0](wc_db, env["DeckBrowser"]())
-            self.assertIn("/_addons/aas_gamification/web/deckbrowser.css", wc_db.css)
+            self.assertIn("/_addons/gamification/web/deckbrowser.css", wc_db.css)
 
             content = env["DeckBrowserContent"](tree="<table>decks</table>", stats="<p>stats</p>")
             hooks.deck_browser_will_render_content[0](env["DeckBrowser"](), content)
@@ -311,17 +419,16 @@ class AnkiHookIntegrationTests(unittest.TestCase):
                 any('playRating("good", 0.600, null)' in js for js in env["toolbar_web"].evals)
             )
         finally:
-            _restore_sys_modules(env, ("aas_gamification",))
+            _restore_sys_modules(env, ("gamification",))
 
     def test_batch_edit_hooks_and_single_step_undo(self) -> None:
         env = _install_fake_anki()
         try:
-            _load_addon_package("aas_batch_edit", ROOT / "addons" / "aas_batch_edit")
+            _load_addon_package("batch_edit", ROOT / "addons" / "batch_edit")
             hooks = env["gui_hooks"]
             self.assertEqual(len(hooks.browser_menus_did_init), 1)
             self.assertEqual(len(hooks.browser_will_show_context_menu), 1)
 
-            # Verify menu registration
             added_actions: list[object] = []
             fake_menu = types.SimpleNamespace(
                 addSeparator=lambda: added_actions.append("SEP"),
@@ -334,9 +441,8 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             hooks.browser_menus_did_init[0](fake_browser)
             self.assertEqual(len(added_actions), 2)
 
-            # Verify CollectionOp undo workflow via _execute_batch_edit
-            dialog_mod = sys.modules["aas_batch_edit.dialog"]
-            logic_mod = sys.modules["aas_batch_edit.logic"]
+            dialog_mod = sys.modules["batch_edit.dialog"]
+            logic_mod = sys.modules["batch_edit.logic"]
 
             notes = {
                 1: {"Front": "Q1", "Chapter": "1-A"},
@@ -381,7 +487,47 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             self.assertEqual(undo_log, [("start", "Batch Edit (Chapter)"), ("merge", 42)])
             self.assertEqual(env["tooltips"], ['Updated 2 notes in "Chapter".'])
         finally:
-            _restore_sys_modules(env, ("aas_batch_edit",))
+            _restore_sys_modules(env, ("batch_edit",))
+
+    def test_progress_bar_mounts_at_top_and_tracks_updates(self) -> None:
+        env = _install_fake_anki()
+        try:
+            _load_addon_package("progress_bar", ROOT / "addons" / "progress_bar")
+            hooks = env["gui_hooks"]
+            mw = env["mw"]
+            layout = env["main_layout"]
+
+            # Inserted at index 0 (very top of mainLayout)
+            self.assertEqual(len(layout.inserted), 1)
+            idx, bar = layout.inserted[0]
+            self.assertEqual(idx, 0)
+            self.assertTrue(bar.visible)
+            # 1 done + (3 new + 1 learn + 5 review = 9 remaining) = 10 total -> 10%
+            self.assertIn("1 / 10 (10%)", bar._tooltip)
+
+            # Respects only_during_review config when changing states
+            mw.addonManager.configs["progress_bar"] = {
+                "only_during_review": True,
+                "colors": ["#ff0000", "#ffff00", "#00ff00"],
+            }
+            mw.state = "deckBrowser"
+            hooks.state_did_change[0]("deckBrowser", "startup")
+            self.assertFalse(bar.visible)
+
+            mw.state = "review"
+            hooks.state_did_change[0]("review", "deckBrowser")
+            self.assertTrue(bar.visible)
+
+            # Answering a card refreshes remaining & done counts
+            env["due_counts"]["review"] = 4
+            hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 3)
+            self.assertIn("1 / 9 (11%)", bar._tooltip)
+
+            # Closing profile hides the bar cleanly
+            hooks.profile_will_close[0]()
+            self.assertFalse(bar.visible)
+        finally:
+            _restore_sys_modules(env, ("progress_bar",))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# a-as Batch Edit Configuration
+# Batch Edit Configuration
 
 - **`shortcut`** (string): Keyboard shortcut in the Card Browser to open **Batch Edit Fields...** (default `"Ctrl+Alt+E"`). Set to `""` to disable the shortcut. Restart the Browser window to apply shortcut changes.
 - **`default_mode`**: Initial mode selected when the dialog opens — `"replace"`, `"prepend"`, `"append"`, `"clear"`, or `"find_replace"`.

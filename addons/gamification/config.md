@@ -1,4 +1,4 @@
-# a-as Gamification Configuration
+# Gamification Configuration
 
 All changes apply the next time the Deck Browser or Reviewer renders.
 

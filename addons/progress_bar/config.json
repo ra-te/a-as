@@ -1,0 +1,15 @@
+{
+  "colors": [
+    "#ff4b4b",
+    "#ffd43b",
+    "#58cc02"
+  ],
+  "gradient_mode": "reveal",
+  "height": 16,
+  "show_text": true,
+  "text_format": "{done} / {total} ({percent}%)",
+  "background_color": "",
+  "text_color": "",
+  "only_during_review": false,
+  "animate": true
+}

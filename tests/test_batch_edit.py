@@ -1,4 +1,4 @@
-"""Unit tests for aas_batch_edit core editing and preview logic."""
+"""Unit tests for batch_edit core editing and preview logic."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ADDON_DIR = ROOT / "addons" / "aas_batch_edit"
+ADDON_DIR = ROOT / "addons" / "batch_edit"
 
 
 def _load_logic() -> types.ModuleType:

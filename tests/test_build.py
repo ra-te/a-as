@@ -15,7 +15,7 @@ class BuildScriptTests(unittest.TestCase):
     def test_discover_and_build_all_addons(self) -> None:
         addons = build.discover_addons()
         names = [p.name for p in addons]
-        self.assertEqual(names, ["aas_batch_edit", "aas_gamification"])
+        self.assertEqual(names, ["batch_edit", "gamification", "progress_bar"])
 
         with tempfile.TemporaryDirectory() as tmp:
             out_dir = Path(tmp)
