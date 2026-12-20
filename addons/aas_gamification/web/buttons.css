@@ -1,0 +1,192 @@
+/* a-as Gamification — Duolingo-inspired 3D Reviewer Buttons */
+
+:root {
+  --aas-again-bg: #ff4b4b;
+  --aas-again-lip: #d93636;
+  --aas-again-hover: #ff5e5e;
+
+  --aas-hard-bg: #ff9600;
+  --aas-hard-lip: #cc7700;
+  --aas-hard-hover: #ffa624;
+
+  --aas-good-bg: #58cc02;
+  --aas-good-lip: #46a302;
+  --aas-good-hover: #64db06;
+
+  --aas-easy-bg: #1cb0f6;
+  --aas-easy-lip: #148cc4;
+  --aas-easy-hover: #35bcfa;
+
+  --aas-interval-fg: #6b7280;
+  --aas-defease-ring: rgba(88, 204, 2, 0.35);
+}
+
+body.nightMode,
+body.night_mode {
+  --aas-interval-fg: #a3adb8;
+  --aas-defease-ring: rgba(137, 226, 25, 0.45);
+}
+
+/* Give the 3D bottom lip breathing room so nothing clips vertically */
+#middle {
+  padding-top: 2px;
+  padding-bottom: 8px;
+}
+
+#middle table {
+  border-collapse: separate;
+  border-spacing: 8px 0;
+}
+
+#middle td {
+  vertical-align: bottom;
+  padding-bottom: 4px;
+}
+
+/* Interval labels above each rating button */
+#middle span.nobold {
+  display: inline-block;
+  font-family: "Nunito", "DIN Round Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--aas-interval-fg);
+  margin-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+
+/* Shared Duolingo 3D chunky button styling */
+button[data-aas-rating],
+button[data-ease],
+button[onclick*="ease"],
+html.aas-style-show-answer button#ansbut {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: "Nunito", "DIN Round Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #ffffff !important;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+  border: none !important;
+  border-radius: 12px !important;
+  padding: 8px 18px !important;
+  min-width: 92px;
+  min-height: 36px;
+  line-height: 1.2;
+  cursor: pointer;
+  background-image: none !important;
+  background-color: var(--aas-btn-bg, #58cc02) !important;
+  box-shadow: 0 4px 0 var(--aas-btn-lip, #46a302) !important;
+  transform: translateY(0);
+  transition:
+    transform 65ms ease,
+    box-shadow 65ms ease,
+    background-color 110ms ease,
+    filter 110ms ease;
+  user-select: none;
+  outline: none;
+}
+
+button[data-aas-rating]:hover,
+button[data-ease]:hover,
+button[onclick*="ease"]:hover,
+html.aas-style-show-answer button#ansbut:hover {
+  background-color: var(--aas-btn-hover, var(--aas-btn-bg, #64db06)) !important;
+}
+
+button[data-aas-rating]:active,
+button[data-aas-rating].aas-pressed,
+button[data-ease]:active,
+button[onclick*="ease"]:active,
+html.aas-style-show-answer button#ansbut:active,
+html.aas-style-show-answer button#ansbut.aas-pressed {
+  transform: translateY(3px) !important;
+  box-shadow: 0 1px 0 var(--aas-btn-lip, #46a302) !important;
+}
+
+button[data-aas-rating]:focus-visible,
+button[data-ease]:focus-visible,
+html.aas-style-show-answer button#ansbut:focus-visible {
+  outline: 2px solid var(--aas-defease-ring);
+  outline-offset: 2px;
+}
+
+/* Fallback selectors by Anki ease index (4-button v3 scheduler default) */
+button[data-ease="1"],
+button[onclick*="ease1"] {
+  --aas-btn-bg: var(--aas-again-bg);
+  --aas-btn-lip: var(--aas-again-lip);
+  --aas-btn-hover: var(--aas-again-hover);
+}
+
+button[data-ease="2"],
+button[onclick*="ease2"] {
+  --aas-btn-bg: var(--aas-hard-bg);
+  --aas-btn-lip: var(--aas-hard-lip);
+  --aas-btn-hover: var(--aas-hard-hover);
+}
+
+button[data-ease="3"],
+button[onclick*="ease3"] {
+  --aas-btn-bg: var(--aas-good-bg);
+  --aas-btn-lip: var(--aas-good-lip);
+  --aas-btn-hover: var(--aas-good-hover);
+}
+
+button[data-ease="4"],
+button[onclick*="ease4"] {
+  --aas-btn-bg: var(--aas-easy-bg);
+  --aas-btn-lip: var(--aas-easy-lip);
+  --aas-btn-hover: var(--aas-easy-hover);
+}
+
+/* Semantic rating overrides (handles 2-, 3-, and 4-button cards cleanly) */
+button[data-aas-rating="again"] {
+  --aas-btn-bg: var(--aas-again-bg);
+  --aas-btn-lip: var(--aas-again-lip);
+  --aas-btn-hover: var(--aas-again-hover);
+}
+
+button[data-aas-rating="hard"] {
+  --aas-btn-bg: var(--aas-hard-bg);
+  --aas-btn-lip: var(--aas-hard-lip);
+  --aas-btn-hover: var(--aas-hard-hover);
+}
+
+button[data-aas-rating="good"] {
+  --aas-btn-bg: var(--aas-good-bg);
+  --aas-btn-lip: var(--aas-good-lip);
+  --aas-btn-hover: var(--aas-good-hover);
+}
+
+button[data-aas-rating="easy"] {
+  --aas-btn-bg: var(--aas-easy-bg);
+  --aas-btn-lip: var(--aas-easy-lip);
+  --aas-btn-hover: var(--aas-easy-hover);
+}
+
+/* Show Answer primary CTA */
+html.aas-style-show-answer button#ansbut {
+  --aas-btn-bg: var(--aas-good-bg);
+  --aas-btn-lip: var(--aas-good-lip);
+  --aas-btn-hover: var(--aas-good-hover);
+  min-width: 184px;
+  padding: 9px 28px !important;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Subtle highlight on Anki's Spacebar default answer button */
+button#defease {
+  box-shadow:
+    0 4px 0 var(--aas-btn-lip, #46a302),
+    0 0 0 2px var(--aas-defease-ring) !important;
+}
+
+button#defease:active,
+button#defease.aas-pressed {
+  box-shadow:
+    0 1px 0 var(--aas-btn-lip, #46a302),
+    0 0 0 2px var(--aas-defease-ring) !important;
+}

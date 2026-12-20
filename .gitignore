@@ -1,0 +1,24 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Built add-on packages
+dist/
+*.ankiaddon
+
+# Anki runtime metadata (never commit user config state)
+meta.json
+**/meta.json
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
