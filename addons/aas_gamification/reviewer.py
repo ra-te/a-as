@@ -107,7 +107,7 @@ def resolve_custom_sound_src(
     return None
 
 
-def _allow_autoplay(web: Any) -> None:
+def allow_autoplay(web: Any) -> None:
     if web is None:
         return
     try:
@@ -115,6 +115,9 @@ def _allow_autoplay(web: Any) -> None:
             web.setPlaybackRequiresGesture(False)
     except Exception:
         pass
+
+
+_allow_autoplay = allow_autoplay
 
 
 def _pick_audio_webview(mw: Any, reviewer: Any) -> Any:
@@ -165,6 +168,18 @@ class ReviewerController:
             except Exception:
                 pass
 
+    def _warmup_audio(self, mw: Any, reviewer: Any) -> None:
+        target = self._select_audio_target(mw, reviewer)
+        if target is None:
+            return
+        _allow_autoplay(target)
+        target.eval("if (window.__aasGamification) { window.__aasGamification.warmup(); }")
+
+    def _select_audio_target(self, mw: Any, reviewer: Any) -> Any:
+        toolbar_web = _pick_audio_webview(mw, reviewer) if self._toolbar_audio_ready else None
+        bottom_web = getattr(getattr(reviewer, "bottom", None), "web", None)
+        return toolbar_web if toolbar_web is not None else bottom_web
+
     def on_show_question(self, card: Any, config: AddonConfig) -> None:
         from aqt import mw
 
@@ -172,6 +187,8 @@ class ReviewerController:
             return
         if config.enable_duolingo_buttons:
             self._adjust_bottom_bar(mw.reviewer)
+        if config.enable_sounds and config.sound_volume > 0:
+            self._warmup_audio(mw, mw.reviewer)
 
     def on_show_answer(self, card: Any, config: AddonConfig) -> None:
         from aqt import mw
@@ -188,8 +205,11 @@ class ReviewerController:
         if config.enable_duolingo_buttons:
             self._adjust_bottom_bar(mw.reviewer)
 
-        if config.enable_sounds and config.play_show_answer_sound and config.sound_volume > 0:
-            self._play_sound(mw, mw.reviewer, "show_answer", config)
+        if config.enable_sounds and config.sound_volume > 0:
+            if config.play_show_answer_sound:
+                self._play_sound(mw, mw.reviewer, "show_answer", config)
+            else:
+                self._warmup_audio(mw, mw.reviewer)
 
     def on_answer_card(self, reviewer: Any, card: Any, ease: int, config: AddonConfig) -> None:
         from aqt import mw
@@ -201,9 +221,7 @@ class ReviewerController:
         self._play_sound(mw, reviewer, rating, config)
 
     def _play_sound(self, mw: Any, reviewer: Any, rating: str, config: AddonConfig) -> None:
-        toolbar_web = _pick_audio_webview(mw, reviewer) if self._toolbar_audio_ready else None
-        bottom_web = getattr(getattr(reviewer, "bottom", None), "web", None)
-        target = toolbar_web if toolbar_web is not None else bottom_web
+        target = self._select_audio_target(mw, reviewer)
         if target is None:
             return
 

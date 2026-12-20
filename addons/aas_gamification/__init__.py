@@ -13,7 +13,7 @@ from aqt.webview import WebContent
 
 from .config import load_config
 from .heatmap import render_deck_browser_widget
-from .reviewer import ReviewerController
+from .reviewer import ReviewerController, allow_autoplay
 from .stats import (
     build_heatmap_data,
     compute_streak_stats,
@@ -50,10 +50,12 @@ def _on_webview_will_set_content(web_content: WebContent, context: Any) -> None:
                     "<script>document.documentElement.classList.add('aas-style-show-answer');</script>"
                 )
         web_content.js.append(f"/_addons/{pkg}/web/audio.js")
+        allow_autoplay(getattr(getattr(mw.reviewer, "bottom", None), "web", None))
         return
 
     if isinstance(context, TopToolbar):
         web_content.js.append(f"/_addons/{pkg}/web/audio.js")
+        allow_autoplay(getattr(getattr(mw, "toolbar", None), "web", None))
         _controller.mark_toolbar_ready()
         return
 

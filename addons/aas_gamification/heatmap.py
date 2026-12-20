@@ -126,7 +126,7 @@ def _render_heatmap_section(heatmap: HeatmapData) -> str:
     parts: list[str] = [
         '<div class="aas-heatmap-scroll">',
         (
-            f'<svg class="aas-heatmap-svg" width="{svg_width}" height="{svg_height}" '
+            f'<svg class="aas-heatmap-svg" '
             f'viewBox="0 0 {svg_width} {svg_height}" role="img" '
             f'aria-label="Anki review activity heatmap">'
         ),

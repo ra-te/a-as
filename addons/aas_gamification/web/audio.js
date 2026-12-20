@@ -7,6 +7,7 @@
   }
 
   let audioCtx = null;
+  let audioWarmed = false;
   const audioPool = new Map();
 
   function getAudioContext() {
@@ -15,10 +16,37 @@
       if (!Ctx) return null;
       audioCtx = new Ctx();
     }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(function () {});
-    }
     return audioCtx;
+  }
+
+  function primeAudioSink(ctx) {
+    if (audioWarmed) return;
+    audioWarmed = true;
+    try {
+      // Play a short silent buffer (~50 ms) to wake OS audio devices (e.g. Windows WASAPI)
+      // before the first audible chime is scheduled.
+      const rate = ctx.sampleRate || 44100;
+      const frames = Math.max(1, Math.round(rate * 0.05));
+      const buf = ctx.createBuffer(1, frames, rate);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (_err) {
+      // Ignore if context is not yet ready.
+    }
+  }
+
+  function warmup() {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "running") {
+      primeAudioSink(ctx);
+      return;
+    }
+    ctx.resume().then(function () {
+      primeAudioSink(ctx);
+    }).catch(function () {});
   }
 
   function scheduleTone(ctx, dest, opts) {
@@ -46,10 +74,7 @@
     osc.stop(start + duration + 0.02);
   }
 
-  function playSynth(rating, volume) {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
+  function scheduleSynthNodes(ctx, rating, volume) {
     const master = ctx.createGain();
     master.gain.setValueAtTime(Math.max(0, Math.min(1, volume)), ctx.currentTime);
     master.connect(ctx.destination);
@@ -185,6 +210,23 @@
     }
   }
 
+  function playSynth(rating, volume) {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    // Wait for a cold/suspended AudioContext to actually resume before scheduling
+    // oscillators, so the very first card after opening Anki never loses its chime.
+    if (ctx.state === "running") {
+      primeAudioSink(ctx);
+      scheduleSynthNodes(ctx, rating, volume);
+    } else {
+      ctx.resume().then(function () {
+        primeAudioSink(ctx);
+        scheduleSynthNodes(ctx, rating, volume);
+      }).catch(function () {});
+    }
+  }
+
   function playCustomOrSynth(rating, volume, customSrc) {
     if (customSrc) {
       try {
@@ -249,16 +291,25 @@
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", observeBottomBar);
-  } else {
+  function onReady() {
     observeBottomBar();
+    warmup();
   }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", onReady);
+  } else {
+    onReady();
+  }
+
+  window.addEventListener("pointerdown", warmup, { once: true, passive: true });
+  window.addEventListener("keydown", warmup, { once: true, passive: true });
 
   window.__aasGamification = {
     playRating: function (rating, volume, customSrc) {
       playCustomOrSynth(rating, typeof volume === "number" ? volume : 0.6, customSrc || null);
     },
+    warmup: warmup,
     tagAnswerButtons: tagAnswerButtons,
   };
 })();

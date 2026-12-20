@@ -276,10 +276,11 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             self.assertEqual(len(hooks.deck_browser_will_render_content), 1)
             self.assertEqual(len(hooks.reviewer_did_answer_card), 1)
 
-            # TopToolbar injects audio.js
+            # TopToolbar injects audio.js and unlocks autoplay before load
             wc_toolbar = env["WebContent"]()
             hooks.webview_will_set_content[0](wc_toolbar, env["TopToolbar"]())
             self.assertIn("/_addons/aas_gamification/web/audio.js", wc_toolbar.js)
+            self.assertFalse(env["toolbar_web"].gesture_required)
 
             # ReviewerBottomBar injects buttons.css + Show Answer class + audio.js
             wc_bottom = env["WebContent"]()
@@ -298,13 +299,17 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             self.assertIn("aas-gamification-widget", content.stats)
             self.assertIn("1 day streak", content.stats)
 
+            # Showing question warms up audio before the first card is answered
+            hooks.reviewer_did_show_question[0](object())
+            self.assertTrue(any("warmup()" in js for js in env["toolbar_web"].evals))
+
             # Answering a card adjusts bottom bar and triggers Good sound on toolbar_web
             hooks.reviewer_did_show_answer[0](object())
             self.assertGreaterEqual(env["bottom_web"].adjusted, 1)
             hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 3)
-            self.assertEqual(len(env["toolbar_web"].evals), 1)
-            self.assertIn('playRating("good", 0.600, null)', env["toolbar_web"].evals[0])
-            self.assertFalse(env["toolbar_web"].gesture_required)
+            self.assertTrue(
+                any('playRating("good", 0.600, null)' in js for js in env["toolbar_web"].evals)
+            )
         finally:
             _restore_sys_modules(env, ("aas_gamification",))
 

@@ -1,6 +1,8 @@
 /* a-as Gamification — Duolingo-inspired 3D Reviewer Buttons */
 
 :root {
+  --aas-font: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+
   --aas-again-bg: #ff4b4b;
   --aas-again-lip: #d93636;
   --aas-again-hover: #ff5e5e;
@@ -17,20 +19,46 @@
   --aas-easy-lip: #148cc4;
   --aas-easy-hover: #35bcfa;
 
+  --aas-sec-bg: #e5e7eb;
+  --aas-sec-lip: #c4c9d2;
+  --aas-sec-hover: #eef0f3;
+  --aas-sec-fg: #374151;
+
   --aas-interval-fg: #6b7280;
   --aas-defease-ring: rgba(88, 204, 2, 0.35);
 }
 
 body.nightMode,
 body.night_mode {
+  --aas-sec-bg: #3b3e46;
+  --aas-sec-lip: #25272c;
+  --aas-sec-hover: #474b54;
+  --aas-sec-fg: #f3f4f6;
+
   --aas-interval-fg: #a3adb8;
   --aas-defease-ring: rgba(137, 226, 25, 0.45);
 }
 
-/* Give the 3D bottom lip breathing room so nothing clips vertically */
-#middle {
+/* Consistent bottom baseline and room for the 3D lip so nothing clips vertically */
+td.stat {
+  vertical-align: bottom !important;
   padding-top: 2px;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
+  white-space: nowrap;
+}
+
+td.stat:first-child {
+  padding-left: 10px;
+}
+
+td.stat:last-child {
+  padding-right: 10px;
+}
+
+#middle {
+  vertical-align: bottom !important;
+  padding-top: 2px;
+  padding-bottom: 10px;
 }
 
 #middle table {
@@ -40,13 +68,13 @@ body.night_mode {
 
 #middle td {
   vertical-align: bottom;
-  padding-bottom: 4px;
+  padding-bottom: 0;
 }
 
 /* Interval labels above each rating button */
 #middle span.nobold {
   display: inline-block;
-  font-family: "Nunito", "DIN Round Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--aas-font);
   font-size: 11.5px;
   font-weight: 700;
   color: var(--aas-interval-fg);
@@ -54,25 +82,31 @@ body.night_mode {
   letter-spacing: 0.01em;
 }
 
-/* Shared Duolingo 3D chunky button styling */
+/* Shared Duolingo 3D chunky button styling (Rating, Show Answer, Edit, More) */
 button[data-aas-rating],
 button[data-ease],
 button[onclick*="ease"],
-html.aas-style-show-answer button#ansbut {
+html.aas-style-show-answer button#ansbut,
+td.stat button,
+button[onclick*="edit"],
+button[onclick*="more"] {
   appearance: none;
   -webkit-appearance: none;
-  font-family: "Nunito", "DIN Round Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  box-sizing: border-box;
+  font-family: var(--aas-font) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
   color: #ffffff !important;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
   border: none !important;
   border-radius: 12px !important;
-  padding: 8px 18px !important;
-  min-width: 92px;
-  min-height: 36px;
-  line-height: 1.2;
+  padding: 9px 20px !important;
+  min-width: 96px;
+  min-height: 38px;
+  height: 38px;
+  line-height: 1.2 !important;
+  white-space: nowrap;
   cursor: pointer;
   background-image: none !important;
   background-color: var(--aas-btn-bg, #58cc02) !important;
@@ -90,7 +124,10 @@ html.aas-style-show-answer button#ansbut {
 button[data-aas-rating]:hover,
 button[data-ease]:hover,
 button[onclick*="ease"]:hover,
-html.aas-style-show-answer button#ansbut:hover {
+html.aas-style-show-answer button#ansbut:hover,
+td.stat button:hover,
+button[onclick*="edit"]:hover,
+button[onclick*="more"]:hover {
   background-color: var(--aas-btn-hover, var(--aas-btn-bg, #64db06)) !important;
 }
 
@@ -99,16 +136,33 @@ button[data-aas-rating].aas-pressed,
 button[data-ease]:active,
 button[onclick*="ease"]:active,
 html.aas-style-show-answer button#ansbut:active,
-html.aas-style-show-answer button#ansbut.aas-pressed {
+html.aas-style-show-answer button#ansbut.aas-pressed,
+td.stat button:active,
+button[onclick*="edit"]:active,
+button[onclick*="more"]:active {
   transform: translateY(3px) !important;
   box-shadow: 0 1px 0 var(--aas-btn-lip, #46a302) !important;
 }
 
 button[data-aas-rating]:focus-visible,
 button[data-ease]:focus-visible,
-html.aas-style-show-answer button#ansbut:focus-visible {
+html.aas-style-show-answer button#ansbut:focus-visible,
+td.stat button:focus-visible {
   outline: 2px solid var(--aas-defease-ring);
   outline-offset: 2px;
+}
+
+/* Secondary action buttons (Edit & More) — same height/scale as Show Answer */
+td.stat button,
+button[onclick*="edit"],
+button[onclick*="more"] {
+  --aas-btn-bg: var(--aas-sec-bg);
+  --aas-btn-lip: var(--aas-sec-lip);
+  --aas-btn-hover: var(--aas-sec-hover);
+  color: var(--aas-sec-fg) !important;
+  text-shadow: none;
+  min-width: 112px;
+  padding: 9px 24px !important;
 }
 
 /* Fallback selectors by Anki ease index (4-button v3 scheduler default) */
@@ -165,16 +219,14 @@ button[data-aas-rating="easy"] {
   --aas-btn-hover: var(--aas-easy-hover);
 }
 
-/* Show Answer primary CTA */
+/* Show Answer primary CTA (normal casing, matching font & height) */
 html.aas-style-show-answer button#ansbut {
   --aas-btn-bg: var(--aas-good-bg);
   --aas-btn-lip: var(--aas-good-lip);
   --aas-btn-hover: var(--aas-good-hover);
   min-width: 184px;
   padding: 9px 28px !important;
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
 }
 
 /* Subtle highlight on Anki's Spacebar default answer button */
