@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 VALID_THEMES = ("duolingo", "github", "flame", "ocean")
 VALID_POSITIONS = ("bottom", "top")
-SOUND_KEYS = ("again", "hard", "good", "easy", "show_answer")
+SOUND_KEYS = ("again", "hard", "good", "easy", "show_answer", "deck_complete")
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,8 @@ class AddonConfig:
     enable_sounds: bool = True
     sound_volume: float = 0.6
     play_show_answer_sound: bool = False
+    enable_deck_complete_jingle: bool = True
+    enable_deck_complete_sparkle: bool = True
     custom_sounds: dict[str, str] = field(
         default_factory=lambda: {k: "" for k in SOUND_KEYS}
     )
@@ -74,6 +76,8 @@ def parse_config(raw: Mapping[str, Any] | None) -> AddonConfig:
         enable_sounds=_as_bool(data.get("enable_sounds"), True),
         sound_volume=_as_float(data.get("sound_volume"), 0.6, 0.0, 1.0),
         play_show_answer_sound=_as_bool(data.get("play_show_answer_sound"), False),
+        enable_deck_complete_jingle=_as_bool(data.get("enable_deck_complete_jingle"), True),
+        enable_deck_complete_sparkle=_as_bool(data.get("enable_deck_complete_sparkle"), True),
         custom_sounds=custom_sounds,
         show_streak=_as_bool(data.get("show_streak"), True),
         show_heatmap=_as_bool(data.get("show_heatmap"), True),

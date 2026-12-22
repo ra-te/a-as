@@ -58,9 +58,12 @@ class ConfigTests(unittest.TestCase):
     def test_defaults_and_clamping(self) -> None:
         cfg = config_mod.parse_config(None)
         self.assertTrue(cfg.enable_duolingo_buttons)
+        self.assertTrue(cfg.enable_deck_complete_jingle)
+        self.assertTrue(cfg.enable_deck_complete_sparkle)
         self.assertEqual(cfg.sound_volume, 0.6)
         self.assertEqual(cfg.heatmap_theme, "duolingo")
         self.assertEqual(cfg.heatmap_weeks, 52)
+        self.assertIn("deck_complete", cfg.custom_sounds)
 
         clamped = config_mod.parse_config(
             {
@@ -231,6 +234,14 @@ class ReviewerTests(unittest.TestCase):
             (sounds_dir / "good.wav").write_bytes(b"RIFFdemo")
             url = reviewer_mod.resolve_custom_sound_src("good", cfg, root, "gamification")
             self.assertEqual(url, "/_addons/gamification/user_files/sounds/good.wav")
+
+            (sounds_dir / "deck_complete.mp3").write_bytes(b"ID3jingle")
+            jingle_url = reviewer_mod.resolve_custom_sound_src(
+                "deck_complete", cfg, root, "gamification"
+            )
+            self.assertEqual(
+                jingle_url, "/_addons/gamification/user_files/sounds/deck_complete.mp3"
+            )
 
             # Path traversal attempt rejected
             bad_cfg = config_mod.parse_config({"custom_sounds": {"again": "../../secret.wav"}})

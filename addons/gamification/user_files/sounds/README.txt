@@ -11,6 +11,7 @@ To override any rating sound with your own audio file:
      - good.wav
      - easy.wav
      - show_answer.wav  (when play_show_answer_sound is enabled)
+     - deck_complete.wav  (when finishing a deck)
 2. Alternatively, specify filenames or full file paths in Anki under:
      Tools -> Add-ons -> Gamification -> Config -> "custom_sounds"
 

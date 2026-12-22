@@ -4,12 +4,15 @@
   "enable_sounds": true,
   "sound_volume": 0.6,
   "play_show_answer_sound": false,
+  "enable_deck_complete_jingle": true,
+  "enable_deck_complete_sparkle": true,
   "custom_sounds": {
     "again": "",
     "hard": "",
     "good": "",
     "easy": "",
-    "show_answer": ""
+    "show_answer": "",
+    "deck_complete": ""
   },
   "show_streak": true,
   "show_heatmap": true,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -143,9 +144,61 @@ class ReviewerController:
         self._addon_dir = addon_dir
         self._last_button_count = 4
         self._toolbar_audio_ready = False
+        self._pending_answer: tuple[Any, str] | None = None
+        self._sparkle_injected = False
+        self._pending_sparkle_until = 0.0
+        self._sparkle_bundle_cache: str | None = None
 
     def mark_toolbar_ready(self) -> None:
         self._toolbar_audio_ready = True
+
+    def has_pending_answer(self) -> bool:
+        return self._pending_answer is not None
+
+    def has_pending_sparkle(self) -> bool:
+        return self._pending_sparkle_until > 0.0 and time.monotonic() <= self._pending_sparkle_until
+
+    def mark_sparkle_injected(self) -> None:
+        self._sparkle_injected = True
+        self._pending_sparkle_until = 0.0
+
+    def _get_inline_sparkle_js(self) -> str:
+        if self._sparkle_bundle_cache is None:
+            css_text = (self._addon_dir / "web" / "sparkle.css").read_text(encoding="utf-8")
+            js_text = (self._addon_dir / "web" / "sparkle.js").read_text(encoding="utf-8")
+            self._sparkle_bundle_cache = (
+                "(function(){"
+                f"var css={json.dumps(css_text)};"
+                "if(!document.getElementById('aas-sparkle-style')){"
+                "var st=document.createElement('style');"
+                "st.id='aas-sparkle-style';"
+                "st.textContent=css;"
+                "(document.head||document.documentElement).appendChild(st);"
+                "}"
+                "if(window.__aasTriggerSparkle){window.__aasTriggerSparkle();return;}"
+                f"{js_text}"
+                "})();"
+            )
+        return self._sparkle_bundle_cache
+
+    def on_webview_did_inject_style(self, webview: Any, config: AddonConfig) -> None:
+        """Fire deck-complete sparkle once congrats.html (or Overview) finishes loading."""
+        from aqt import mw
+
+        if mw is None or webview is None or webview is not getattr(mw, "web", None):
+            return
+        if not config.enable_deck_complete_sparkle:
+            self._pending_sparkle_until = 0.0
+            return
+        if not self.has_pending_sparkle():
+            return
+
+        self._pending_sparkle_until = 0.0
+        self._sparkle_injected = True
+        try:
+            webview.eval(self._get_inline_sparkle_js())
+        except Exception:
+            pass
 
     def _addon_package(self) -> str:
         from aqt import mw
@@ -180,14 +233,34 @@ class ReviewerController:
         bottom_web = getattr(getattr(reviewer, "bottom", None), "web", None)
         return toolbar_web if toolbar_web is not None else bottom_web
 
+    def _flush_pending_answer(self, config: AddonConfig) -> None:
+        """Fallback: if neither next card nor deck completion consumed the answer, play it now."""
+        from aqt import mw
+
+        if self._pending_answer is None:
+            return
+        reviewer, rating = self._pending_answer
+        self._pending_answer = None
+        self._sparkle_injected = False
+        if mw is not None and config.enable_sounds and config.sound_volume > 0:
+            self._play_sound(mw, reviewer, rating, config)
+
     def on_show_question(self, card: Any, config: AddonConfig) -> None:
         from aqt import mw
 
         if mw is None or mw.reviewer is None:
             return
+        self._pending_sparkle_until = 0.0
         if config.enable_duolingo_buttons:
             self._adjust_bottom_bar(mw.reviewer)
-        if config.enable_sounds and config.sound_volume > 0:
+
+        if self._pending_answer is not None:
+            reviewer, rating = self._pending_answer
+            self._pending_answer = None
+            self._sparkle_injected = False
+            if config.enable_sounds and config.sound_volume > 0:
+                self._play_sound(mw, reviewer, rating, config)
+        elif config.enable_sounds and config.sound_volume > 0:
             self._warmup_audio(mw, mw.reviewer)
 
     def on_show_answer(self, card: Any, config: AddonConfig) -> None:
@@ -212,13 +285,57 @@ class ReviewerController:
                 self._warmup_audio(mw, mw.reviewer)
 
     def on_answer_card(self, reviewer: Any, card: Any, ease: int, config: AddonConfig) -> None:
+        rating = map_ease_to_rating(ease, self._last_button_count)
+        self._pending_answer = (reviewer, rating)
+        self._sparkle_injected = False
+        self._pending_sparkle_until = 0.0
+
+        # Defer normal card sound until nextCard() either shows the next question
+        # or finishes the deck (state_did_change -> overview), so the deck-complete
+        # jingle cleanly replaces the normal card sound on the final card.
+        try:
+            from aqt.qt import QTimer
+
+            QTimer.singleShot(0, lambda cfg=config: self._flush_pending_answer(cfg))
+        except Exception:
+            self._flush_pending_answer(config)
+
+    def on_state_did_change(self, new_state: str, old_state: str, config: AddonConfig) -> None:
         from aqt import mw
 
-        if not config.enable_sounds or config.sound_volume <= 0:
+        if self._pending_answer is None:
             return
 
-        rating = map_ease_to_rating(ease, self._last_button_count)
-        self._play_sound(mw, reviewer, rating, config)
+        reviewer, rating = self._pending_answer
+        self._pending_answer = None
+        was_sparkle_injected = self._sparkle_injected
+        self._sparkle_injected = False
+
+        if mw is None:
+            return
+
+        if old_state == "review" and new_state in ("overview", "deckBrowser"):
+            if config.enable_sounds and config.sound_volume > 0:
+                sound_key = "deck_complete" if config.enable_deck_complete_jingle else rating
+                self._play_sound(mw, reviewer, sound_key, config)
+            if config.enable_deck_complete_sparkle and not was_sparkle_injected:
+                # Modern Anki renders congrats.html asynchronously via load_ts_page();
+                # arm a short window so webview_did_inject_style_into_page triggers
+                # the sparkle right after the congrats page finishes loading.
+                self._pending_sparkle_until = time.monotonic() + 3.0
+                try:
+                    from aqt.qt import QTimer
+
+                    QTimer.singleShot(
+                        350,
+                        lambda cfg=config: self.on_webview_did_inject_style(
+                            getattr(mw, "web", None), cfg
+                        ),
+                    )
+                except Exception:
+                    pass
+        elif config.enable_sounds and config.sound_volume > 0:
+            self._play_sound(mw, reviewer, rating, config)
 
     def _play_sound(self, mw: Any, reviewer: Any, rating: str, config: AddonConfig) -> None:
         target = self._select_audio_target(mw, reviewer)

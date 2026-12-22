@@ -207,6 +207,68 @@
         duration: 0.055,
         gain: 0.14,
       });
+      return;
+    }
+
+    if (rating === "deck_complete") {
+      // Uplifting Duolingo-inspired deck completion jingle (C5 -> E5 -> G5 -> warm C6 chord)
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 523.25,
+        delay: 0.0,
+        duration: 0.12,
+        gain: 0.25,
+      });
+      scheduleTone(ctx, master, {
+        type: "triangle",
+        freq: 1046.5,
+        delay: 0.0,
+        duration: 0.08,
+        gain: 0.05,
+      });
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 659.25,
+        delay: 0.09,
+        duration: 0.13,
+        gain: 0.27,
+      });
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 783.99,
+        delay: 0.18,
+        duration: 0.15,
+        gain: 0.29,
+      });
+      // Final resolving C-major chime chord
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 1046.5,
+        delay: 0.27,
+        duration: 0.44,
+        gain: 0.31,
+      });
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 659.25,
+        delay: 0.27,
+        duration: 0.4,
+        gain: 0.16,
+      });
+      scheduleTone(ctx, master, {
+        type: "sine",
+        freq: 783.99,
+        delay: 0.27,
+        duration: 0.4,
+        gain: 0.15,
+      });
+      scheduleTone(ctx, master, {
+        type: "triangle",
+        freq: 1318.51,
+        delay: 0.29,
+        duration: 0.26,
+        gain: 0.06,
+      });
     }
   }
 

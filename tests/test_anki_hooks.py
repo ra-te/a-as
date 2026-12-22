@@ -33,7 +33,13 @@ def _install_fake_anki() -> dict[str, object]:
             self.tree = tree
             self.stats = stats
 
+    class Reviewer:
+        pass
+
     class ReviewerBottomBar:
+        pass
+
+    class Overview:
         pass
 
     class TopToolbar:
@@ -104,6 +110,7 @@ def _install_fake_anki() -> dict[str, object]:
 
     toolbar_web = _FakeWeb()
     bottom_web = _FakeWeb()
+    main_web = _FakeWeb()
     main_layout = _FakeMainLayout()
 
     due_counts = {"new": 3, "learn": 1, "review": 5}
@@ -111,6 +118,7 @@ def _install_fake_anki() -> dict[str, object]:
     mw = types.SimpleNamespace(
         state="deckBrowser",
         mainLayout=main_layout,
+        web=main_web,
         addonManager=_FakeAddonManager(),
         toolbar=types.SimpleNamespace(web=toolbar_web),
         reviewer=types.SimpleNamespace(bottom=types.SimpleNamespace(web=bottom_web)),
@@ -139,6 +147,7 @@ def _install_fake_anki() -> dict[str, object]:
 
     gui_hooks = types.SimpleNamespace(
         webview_will_set_content=_HookList(),
+        webview_did_inject_style_into_page=_HookList(),
         deck_browser_will_render_content=_HookList(),
         reviewer_did_show_question=_HookList(),
         reviewer_did_show_answer=_HookList(),
@@ -181,7 +190,11 @@ def _install_fake_anki() -> dict[str, object]:
     aqt_deckbrowser.DeckBrowserContent = DeckBrowserContent
 
     aqt_reviewer = types.ModuleType("aqt.reviewer")
+    aqt_reviewer.Reviewer = Reviewer
     aqt_reviewer.ReviewerBottomBar = ReviewerBottomBar
+
+    aqt_overview = types.ModuleType("aqt.overview")
+    aqt_overview.Overview = Overview
 
     aqt_toolbar = types.ModuleType("aqt.toolbar")
     aqt_toolbar.TopToolbar = TopToolbar
@@ -299,7 +312,17 @@ def _install_fake_anki() -> dict[str, object]:
         AlignmentFlag=types.SimpleNamespace(AlignCenter=1),
         TextFormat=types.SimpleNamespace(PlainText=0),
     )
-    aqt_qt.QTimer = types.SimpleNamespace(singleShot=lambda _ms, fn: fn())
+    pending_timers: list[object] = []
+
+    def _schedule_timer(_ms: int, fn: object) -> None:
+        pending_timers.append(fn)
+
+    def _flush_timers() -> None:
+        while pending_timers:
+            fn = pending_timers.pop(0)
+            fn()  # type: ignore[operator]
+
+    aqt_qt.QTimer = types.SimpleNamespace(singleShot=_schedule_timer)
 
     anki_mod = types.ModuleType("anki")
     anki_collection = types.ModuleType("anki.collection")
@@ -311,6 +334,7 @@ def _install_fake_anki() -> dict[str, object]:
     modules = {
         "aqt": aqt_mod,
         "aqt.deckbrowser": aqt_deckbrowser,
+        "aqt.overview": aqt_overview,
         "aqt.reviewer": aqt_reviewer,
         "aqt.toolbar": aqt_toolbar,
         "aqt.webview": aqt_webview,
@@ -333,16 +357,20 @@ def _install_fake_anki() -> dict[str, object]:
         "gui_hooks": gui_hooks,
         "toolbar_web": toolbar_web,
         "bottom_web": bottom_web,
+        "main_web": main_web,
         "main_layout": main_layout,
         "due_counts": due_counts,
         "DeckBrowser": DeckBrowser,
         "DeckBrowserContent": DeckBrowserContent,
+        "Overview": Overview,
+        "Reviewer": Reviewer,
         "ReviewerBottomBar": ReviewerBottomBar,
         "TopToolbar": TopToolbar,
         "WebContent": WebContent,
         "OpChanges": OpChanges,
         "ran_ops": ran_ops,
         "tooltips": tooltips,
+        "flush_timers": _flush_timers,
     }
 
 
@@ -407,17 +435,89 @@ class AnkiHookIntegrationTests(unittest.TestCase):
             self.assertIn("aas-gamification-widget", content.stats)
             self.assertIn("1 day streak", content.stats)
 
-            # Showing question warms up audio before the first card is answered
+            # Showing first question warms up audio before the first card is answered
             hooks.reviewer_did_show_question[0](object())
+            env["flush_timers"]()
             self.assertTrue(any("warmup()" in js for js in env["toolbar_web"].evals))
 
-            # Answering a card adjusts bottom bar and triggers Good sound on toolbar_web
+            # Answering a non-final card -> next question shows -> plays normal Good sound only
+            env["toolbar_web"].evals.clear()
             hooks.reviewer_did_show_answer[0](object())
+            env["flush_timers"]()
             self.assertGreaterEqual(env["bottom_web"].adjusted, 1)
             hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 3)
-            self.assertTrue(
-                any('playRating("good", 0.600, null)' in js for js in env["toolbar_web"].evals)
-            )
+            hooks.reviewer_did_show_question[0](object())
+            env["flush_timers"]()
+            play_evals = [js for js in env["toolbar_web"].evals if "playRating(" in js]
+            self.assertEqual(len(play_evals), 1)
+            self.assertIn('playRating("good", 0.600, null)', play_evals[0])
+
+            # Answering the final card (modern Anki congrats.html via load_ts_page):
+            # state_did_change fires BEFORE congrats.html finishes loading, then
+            # webview_did_inject_style_into_page fires for bottomWeb (ignored) and mw.web (sparkle!)
+            env["toolbar_web"].evals.clear()
+            env["main_web"].evals.clear()
+            hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 3)
+            hooks.state_did_change[0]("overview", "review")
+            play_evals = [js for js in env["toolbar_web"].evals if "playRating(" in js]
+            self.assertEqual(len(play_evals), 1)
+            self.assertIn('playRating("deck_complete", 0.600, null)', play_evals[0])
+
+            # Bottom bar load must NOT consume the pending sparkle
+            hooks.webview_did_inject_style_into_page[0](env["bottom_web"])
+            self.assertEqual(env["main_web"].evals, [])
+
+            # Main congrats.html webview load triggers the inline sparkle once
+            hooks.webview_did_inject_style_into_page[0](env["main_web"])
+            self.assertEqual(len(env["main_web"].evals), 1)
+            self.assertIn("aas-sparkle-layer", env["main_web"].evals[0])
+
+            # Flushing the 350ms safety timer does NOT double-fire the sparkle
+            env["flush_timers"]()
+            self.assertEqual(len(env["main_web"].evals), 1)
+
+            # Answering the final card when Overview uses stdHtml (legacy path)
+            env["toolbar_web"].evals.clear()
+            hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 3)
+            wc_overview = env["WebContent"]()
+            hooks.webview_will_set_content[0](wc_overview, env["Overview"]())
+            self.assertIn("/_addons/gamification/web/sparkle.css", wc_overview.css)
+            self.assertIn("/_addons/gamification/web/sparkle.js", wc_overview.js)
+
+            hooks.state_did_change[0]("overview", "review")
+            env["flush_timers"]()
+            play_evals = [js for js in env["toolbar_web"].evals if "playRating(" in js]
+            self.assertEqual(len(play_evals), 1)
+            self.assertIn('playRating("deck_complete", 0.600, null)', play_evals[0])
+
+            # Manual navigation from review -> overview without answering triggers neither sound nor sparkle
+            env["toolbar_web"].evals.clear()
+            env["main_web"].evals.clear()
+            wc_manual = env["WebContent"]()
+            hooks.webview_will_set_content[0](wc_manual, env["Overview"]())
+            hooks.state_did_change[0]("overview", "review")
+            hooks.webview_did_inject_style_into_page[0](env["main_web"])
+            env["flush_timers"]()
+            self.assertEqual(wc_manual.css, [])
+            self.assertEqual(wc_manual.js, [])
+            self.assertEqual(env["toolbar_web"].evals, [])
+            self.assertEqual(env["main_web"].evals, [])
+
+            # Disabling deck-complete jingle falls back to the normal rating sound on final card
+            mw.addonManager.configs["gamification"] = {
+                "enable_deck_complete_jingle": False,
+                "enable_deck_complete_sparkle": False,
+            }
+            env["toolbar_web"].evals.clear()
+            hooks.reviewer_did_answer_card[0](mw.reviewer, object(), 4)
+            wc_no_sparkle = env["WebContent"]()
+            hooks.webview_will_set_content[0](wc_no_sparkle, env["Overview"]())
+            hooks.state_did_change[0]("overview", "review")
+            env["flush_timers"]()
+            self.assertEqual(wc_no_sparkle.css, [])
+            play_evals = [js for js in env["toolbar_web"].evals if "playRating(" in js]
+            self.assertEqual(len(play_evals), 1)
+            self.assertIn('playRating("easy", 0.600, null)', play_evals[0])
         finally:
             _restore_sys_modules(env, ("gamification",))
 

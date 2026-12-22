@@ -12,7 +12,7 @@ Targets modern Anki (**23.10+ / 24.x / 25.x**, Qt6). Zero third-party Python dep
 Duolingo-inspired polish for daily Anki reviews without extra databases or clutter.
 
 - **Duolingo-Style 3D Buttons** — Tactile raised **Again**, **Hard**, **Good**, **Easy**, **Show Answer**, **Edit**, and **More** buttons with crisp hover/press states and light/dark mode support.
-- **Audio Feedback** — Low-latency synthesized Duolingo-inspired chimes via Web Audio API (never interrupts card audio/TTS), with configurable volume/mute and optional custom `.wav`/`.mp3`/`.ogg`/`.m4a`/`.flac` overrides.
+- **Audio Feedback & Deck Completion Celebration** — Low-latency synthesized Duolingo-inspired chimes via Web Audio API (never interrupts card audio/TTS), plus a celebratory jingle (replacing the normal card sound) and a subtle sparkle overlay when you finish a deck. Supports configurable volume/mute and optional custom `.wav`/`.mp3`/`.ogg`/`.m4a`/`.flac` overrides.
 - **Main Screen Streak** — Current streak, longest streak, today's review count, and studied-today flame state computed directly from your existing Anki review history (respecting Anki's day-rollover hour).
 - **Main Screen Activity Heatmap** — Full-width responsive SVG review calendar with adaptive intensity scaling, instant hover tooltips, and 4 color themes (`duolingo`, `github`, `flame`, `ocean`) tuned for both light and dark mode.
 
@@ -65,7 +65,7 @@ Copy or symlink any add-on folder under `addons/` into Anki's `addons21` folder:
 
 All add-ons are configured natively in Anki via **Tools → Add-ons → Select Add-on → Config**.
 
-- **Gamification:** Toggle buttons, Show Answer styling, sounds, streak, or heatmap; adjust `sound_volume`, `heatmap_theme`, `heatmap_weeks`, `streak_min_reviews`, and `deck_browser_position`. Drop `again.wav` / `hard.wav` / `good.wav` / `easy.wav` (or `.mp3`/`.ogg`/`.m4a`/`.flac`) into `user_files/sounds/` to override synthesized sounds.
+- **Gamification:** Toggle buttons, Show Answer styling, sounds, deck-complete jingle/sparkle, streak, or heatmap; adjust `sound_volume`, `heatmap_theme`, `heatmap_weeks`, `streak_min_reviews`, and `deck_browser_position`. Drop `again.wav` / `hard.wav` / `good.wav` / `easy.wav` / `deck_complete.wav` (or `.mp3`/`.ogg`/`.m4a`/`.flac`) into `user_files/sounds/` to override synthesized sounds.
 - **Batch Edit:** Customize `shortcut` (default `"Ctrl+Alt+E"`), `default_mode`, and `preserve_html_by_default`.
 - **Progress Bar:** Customize `colors` (e.g. `["#ff4b4b", "#ffd43b", "#58cc02"]`), `gradient_mode` (`reveal`, `stretch`, `solid`), `height`, `show_text`, `text_format`, `background_color`, `text_color`, `only_during_review`, and `animate`.
 
